@@ -60,7 +60,7 @@ The application is organized into separate modules:
 Clone the repository:
 
 ```bash
-git clone <YOUR_GITHUB_REPOSITORY_URL>
+git clone https://github.com/zerocoolcro/autonomous-drone-system.git
 cd autonomous-drone-system
 ```
 
@@ -99,7 +99,7 @@ The application connects to PX4 through the configured MAVSDK UDP endpoint.
 Run the safety monitor tests:
 
 ```bash
-python -m unittest test.test_safety_monitor
+python -m test.test_safety_monitor
 ```
 
 Run the Flight Controller diagnostic test when PX4 SITL is running:
