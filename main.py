@@ -1,4 +1,5 @@
 
+import sys
 import time
 import asyncio
 from datetime import datetime
@@ -169,96 +170,101 @@ async def main():
     mavsdk, drone, connection_handle = await connect_to_px4()
 
     if drone is None:
-        await mavsdk.remove_connection(connection_handle)
+        if mavsdk is not None and connection_handle is not None:
+            await mavsdk.remove_connection(connection_handle)
         return
-
-    # 2. Inicijalizacija telemetrije
-    telemetry = TelemetryAsync(drone)
-
-    # 3. Zajedničko stanje telemetrije
-    state = TelemetryState()
-
-    # 4. Inicijalizacija nadzora leta
-    flight_controller = FlightController(drone)
-
-    # 5. Zajedničko stanje leta
-    flight_state = FlightControllerState()
-
-    # 6. Sigurnosni nadzor
-    safety_monitor = SafetyMonitor()
-
-    print("\nPokrećem Autonomous Drone System...\n")
 
     try:
 
-        async with asyncio.TaskGroup() as task_group:
+        # 2. Inicijalizacija telemetrije
+        telemetry = TelemetryAsync(drone)
 
-            task_group.create_task(
-                run_required_task(
-                    "Velocity",
-                    monitor_velocity,
-                    telemetry,
-                    state
-                ),
-                name="monitor_velocity"
-            )
+        # 3. Zajedničko stanje telemetrije
+        state = TelemetryState()
 
-            task_group.create_task(
-                run_required_task(
-                    "Attitude",
-                    monitor_attitude,
-                    telemetry,
-                    state
-                ),
-                name="monitor_attitude"
-            )
+        # 4. Inicijalizacija nadzora leta
+        flight_controller = FlightController(drone)
 
-            task_group.create_task(
-                run_required_task(
-                    "Battery",
-                    monitor_battery,
-                    telemetry,
-                    state
-                ),
-                name="monitor_battery"
-            )
+        # 5. Zajedničko stanje leta
+        flight_state = FlightControllerState()
 
-            task_group.create_task(
-                run_required_task(
-                    "Health",
-                    monitor_health,
-                    telemetry,
-                    state
-                ),
-                name="monitor_health"
-            )
+        # 6. Sigurnosni nadzor
+        safety_monitor = SafetyMonitor()
 
-            task_group.create_task(
-                run_required_task(
-                    "Flight Controller",
-                    flight_controller.monitor_state,
-                    flight_state
-                ),
-                name="monitor_flight_state"
-            )
+        print("\nPokrećem Autonomous Drone System...\n")
 
-            task_group.create_task(
-                run_required_task(
-                    "Dashboard",
-                    display_dashboard,
-                    state,
-                    flight_state,
-                    safety_monitor
-                ),
-                name="display_dashboard"
-            )
+        try:
+            async with asyncio.TaskGroup() as task_group:
 
-    except* Exception as errors:
+                task_group.create_task(
+                    run_required_task(
+                        "Velocity",
+                        monitor_velocity,
+                        telemetry,
+                        state
+                    ),
+                    name="monitor_velocity"
+                )
 
-        print("\nGREŠKA U AUTONOMOUS DRONE SYSTEM:")
+                task_group.create_task(
+                    run_required_task(
+                        "Attitude",
+                        monitor_attitude,
+                        telemetry,
+                        state
+                    ),
+                    name="monitor_attitude"
+                )
 
-        for error in errors.exceptions:
-            print_exception(error)
+                task_group.create_task(
+                    run_required_task(
+                        "Battery",
+                        monitor_battery,
+                        telemetry,
+                        state
+                    ),
+                    name="monitor_battery"
+                )
+
+                task_group.create_task(
+                    run_required_task(
+                        "Health",
+                        monitor_health,
+                        telemetry,
+                        state
+                    ),
+                    name="monitor_health"
+                )
+
+                task_group.create_task(
+                    run_required_task(
+                        "Flight Controller",
+                        flight_controller.monitor_state,
+                        flight_state
+                    ),
+                    name="monitor_flight_state"
+                )
+
+                task_group.create_task(
+                    run_required_task(
+                        "Dashboard",
+                        display_dashboard,
+                        state,
+                        flight_state,
+                        safety_monitor
+                    ),
+                    name="display_dashboard"
+                )
+
+        except* Exception as errors:
+
+            print("\nGREŠKA U AUTONOMOUS DRONE SYSTEM:")
+
+            for error in errors.exceptions:
+                print_exception(error)
+
+            # Prosljeđujemo grešku dalje.
+            raise
 
     finally:
 
@@ -266,11 +272,27 @@ async def main():
 
         print("Uklanjam MAVSDK komunikacijsku vezu...")
 
-        await mavsdk.remove_connection(connection_handle)
+        # Provjeravamo postoji li već aktivna greška.
+        active_error = sys.exception()
 
-        print("MAVSDK komunikacijska veza je uklonjena.")
+        try:
+            await mavsdk.remove_connection(connection_handle)
+
+        except Exception as cleanup_error:
+
+            print("\nGREŠKA TIJEKOM UKLANJANJA MAVSDK VEZE:")
+            print_exception(cleanup_error)
+
+            # Ako nije postojala prethodna greška,
+            # prosljeđujemo grešku čišćenja.
+            if active_error is None:
+                raise
+
+        else:
+            print("MAVSDK komunikacijska veza je uklonjena.")
 
         print("Nadzorni zadaci su završeni.")
+
 
 
 if __name__ == "__main__":
