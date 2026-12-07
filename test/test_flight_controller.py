@@ -9,7 +9,6 @@ from flight_controller import (
 
 
 def format_status(value):
-
     if value is None:
         return "WAITING"
 
@@ -17,9 +16,7 @@ def format_status(value):
 
 
 async def display_status(state: FlightControllerState):
-
     while True:
-
         print("\033[2J\033[H", end="")
 
         print("========== FLIGHT CONTROLLER ==========")
@@ -36,31 +33,37 @@ async def display_status(state: FlightControllerState):
         await asyncio.sleep(1)
 
 
-
 async def main():
 
-    mavsdk, drone = await connect_to_px4()
+    mavsdk, drone, connection_handle = await connect_to_px4()
 
-    if drone is None:
-        print("Flight Controller nije pronađen.")
-        return
+    try:
+        if drone is None:
+            print("Flight Controller nije pronađen.")
+            return
 
-    print("Flight Controller pronađen!")
+        print("Flight Controller pronađen!")
 
-    controller = FlightController(drone)
+        controller = FlightController(drone)
+        state = FlightControllerState()
 
-    state = FlightControllerState()
+        print("Pokrećem praćenje stanja PX4-a...")
 
-    print("Pokrećem praćenje stanja PX4-a...")
+        await asyncio.gather(
+            controller.monitor_state(state),
+            display_status(state)
+        )
 
-    await asyncio.gather(
-        controller.monitor_state(state),
-        display_status(state)
-    )
+    finally:
+        if mavsdk is not None and connection_handle is not None:
+            print("\nUklanjam MAVSDK komunikacijsku vezu...")
+
+            await mavsdk.remove_connection(connection_handle)
+
+            print("MAVSDK komunikacijska veza je uklonjena.")
 
 
 if __name__ == "__main__":
-
     try:
         asyncio.run(main())
 
