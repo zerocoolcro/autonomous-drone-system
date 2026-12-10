@@ -172,7 +172,9 @@ async def main():
     if drone is None:
         if mavsdk is not None and connection_handle is not None:
             await mavsdk.remove_connection(connection_handle)
-        return
+        raise RuntimeError(
+            "Pokretanje sustava nije uspjelo: PX4 autopilot nije pronađen."
+        )
 
     try:
 
